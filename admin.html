@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow">
 <title>Administración · Daniela & Jeferson</title>
+<!-- Instalable en el teléfono (pantalla de inicio) para recibir los avisos push -->
+<link rel="manifest" href="/admin.webmanifest">
+<link rel="apple-touch-icon" href="/img/panel-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Boda D&J">
+<meta name="theme-color" content="#5D6846">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@400;500;600&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
@@ -1638,6 +1644,90 @@
     caja.innerHTML = h + '</div>';
   }
 
+  // ---- Avisos push en este teléfono ----
+  // En iPhone solo existen con el panel agregado a la pantalla de inicio (iOS 16.4 o más).
+  var esIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  var instalada = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if('serviceWorker' in navigator) navigator.serviceWorker.register('/admin-sw.js', { scope: '/admin' }).catch(function(){});
+  var estadoPush = null; // no-soportado | instalar-primero | bloqueado | apagado | activo
+  async function llamarPush(datos){
+    var resp = await fetch(FUNCTION_URL, { method: 'POST', headers: cabeceras(), body: cuerpo(datos) });
+    var r = await resp.json().catch(function(){ return {}; });
+    if(!resp.ok) throw new Error(r.error || 'No se pudo completar');
+    return r;
+  }
+  async function calcularEstadoPush(){
+    if(esIOS && !instalada) return 'instalar-primero';
+    if(!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'no-soportado';
+    if(Notification.permission === 'denied') return 'bloqueado';
+    var reg = await navigator.serviceWorker.ready;
+    return (await reg.pushManager.getSubscription()) ? 'activo' : 'apagado';
+  }
+  function aBytes(b64url){
+    var b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64url.length % 4)) % 4);
+    return Uint8Array.from(atob(b64), function(c){ return c.charCodeAt(0); });
+  }
+  async function activarPush(){
+    if((await Notification.requestPermission()) !== 'granted') return 'bloqueado';
+    var clave = (await llamarPush({ accion: 'push_clave' })).publica;
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: aBytes(clave) });
+    var j = sub.toJSON();
+    await llamarPush({ accion: 'push_suscribir', suscripcion: { endpoint: sub.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, dispositivo: navigator.userAgent.slice(0, 120) });
+    return 'activo';
+  }
+  async function apagarPush(){
+    var reg = await navigator.serviceWorker.ready;
+    var sub = await reg.pushManager.getSubscription();
+    if(sub){
+      await llamarPush({ accion: 'push_quitar', endpoint: sub.endpoint });
+      await sub.unsubscribe();
+    }
+    return 'apagado';
+  }
+  function htmlPush(){
+    var texto = {
+      'instalar-primero': 'Para recibirlos en el iPhone, abre este panel en Safari, toca <b>Compartir → Agregar a inicio</b> y entra desde ese ícono.',
+      'no-soportado': 'Este navegador no puede recibir avisos. Prueba desde el teléfono con Safari (iPhone) o Chrome (Android).',
+      'bloqueado': 'Los avisos están bloqueados para el panel. Actívalos en los ajustes del teléfono (Notificaciones) y vuelve a intentar.',
+      'apagado': 'Cada mañana a las <b>7:00 a. m.</b> les llega a los dos lo urgente (pagos que vencen en 3 días o menos, tareas vencidas o para hoy y mañana). Sin montos en la pantalla bloqueada.',
+      'activo': '✅ Activos en este teléfono. Cada mañana a las <b>7:00 a. m.</b> llega lo urgente; si no hay nada urgente, no llega nada.'
+    }[estadoPush] || 'Revisando…';
+    var botones = estadoPush === 'apagado' ? '<button type="button" class="btn-mini" data-push="activar">Activar en este teléfono</button>'
+      : estadoPush === 'activo' ? '<button type="button" class="btn-mini" data-push="probar">Enviar aviso de prueba</button> <button type="button" class="btn-mini" data-push="apagar">Desactivar</button>'
+      : '';
+    return '<h4>🔔 Avisos en el teléfono</h4><div class="ini-sub" style="font-size:12.5px; color:var(--madera); line-height:1.6;">' + texto + '</div>' +
+      (botones ? '<div style="margin-top:10px;">' + botones + '</div>' : '') + '<span class="ini-sub" id="push-msg" style="font-size:12px;"></span>';
+  }
+  function pintarPush(){
+    var c = document.getElementById('caja-push'); if(c) c.innerHTML = htmlPush();
+    if(estadoPush !== null || revisandoPush) return;
+    revisandoPush = true;
+    // Si el service worker no llega a activarse (p. ej. abierto como archivo local), no se queda en "Revisando…"
+    var espera = new Promise(function(listo){ setTimeout(function(){ listo('no-soportado'); }, 6000); });
+    Promise.race([calcularEstadoPush(), espera]).catch(function(){ return 'no-soportado'; }).then(function(e){
+      estadoPush = e; revisandoPush = false;
+      var c2 = document.getElementById('caja-push'); if(c2) c2.innerHTML = htmlPush();
+    });
+  }
+  var revisandoPush = false;
+  document.getElementById('area-inicio').addEventListener('click', async function(e){
+    var b = e.target.closest('[data-push]'); if(!b) return;
+    var msg = document.getElementById('push-msg');
+    b.disabled = true; msg.textContent = '';
+    try{
+      if(b.dataset.push === 'activar') estadoPush = await activarPush();
+      else if(b.dataset.push === 'apagar') estadoPush = await apagarPush();
+      else {
+        var r = await llamarPush({ accion: 'probar_push' });
+        pintarPush();
+        document.getElementById('push-msg').textContent = r.enviados ? ' ✅ Enviado a ' + (r.enviados === 1 ? '1 teléfono' : r.enviados + ' teléfonos') + '.' : ' ⚠️ No llegó a ningún teléfono.';
+        return;
+      }
+      pintarPush();
+    } catch(x){ msg.textContent = ' ⚠️ ' + x.message; b.disabled = false; }
+  });
+
   // Acciones de gestión (proveedores y cuotas)
   async function accionAdmin(datos){
     var resp = await fetch(FUNCTION_URL, { method: 'POST', headers: cabeceras(), body: cuerpo(datos) });
@@ -2829,7 +2919,8 @@
     }).slice(0, 6);
     var cajaAlertas = '<div class="ini-caja"><h4>📬 Alertas por correo</h4><div class="ini-sub" style="font-size:12.5px; color:var(--madera); line-height:1.6;">' +
       'Llega un resumen el <b>lunes a las 7:00 a. m.</b> y el <b>viernes a las 7:00 p. m.</b>, con lo urgente (pagos que vencen en 3 días o menos, tareas vencidas), los pagos y tareas que se vienen, contratos sin firmar y confirmaciones.</div>' +
-      '<button type="button" class="btn-mini" id="probar-alertas" style="margin-top:10px;">Enviar resumen de prueba</button> <span class="ini-sub" id="probar-alertas-msg" style="font-size:12px;"></span></div>';
+      '<button type="button" class="btn-mini" id="probar-alertas" style="margin-top:10px;">Enviar resumen de prueba</button> <span class="ini-sub" id="probar-alertas-msg" style="font-size:12px;"></span></div>' +
+      '<div class="ini-caja" id="caja-push">' + htmlPush() + '</div>';
     izq += '<div class="ini-caja"><h4>📋 Próximas tareas <button type="button" data-ir="gestion:tareas">Ver todas →</button></h4>' +
       (orden.length ? orden.map(function(t){
         var d = t.fechaLimite ? diasHasta(t.fechaLimite) : null;
@@ -2870,6 +2961,7 @@
     var abierto = !!caja.querySelector('.hist-mas[open]');
     caja.innerHTML = h + '<div class="ini-cols"><div>' + izq + cajaAlertas + '</div><div>' + der + '</div></div>';
     if(abierto){ var dm = caja.querySelector('.hist-mas'); if(dm) dm.open = true; }
+    pintarPush();
   }
   var cuandoFue = function(ts){
     var min = Math.round((Date.now() - new Date(ts).getTime()) / 60000);

@@ -169,6 +169,39 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true });
     }
 
+    // Avisos push: la clave pública y el aviso de prueba los da alertas-boda; la suscripción del teléfono se guarda aquí
+    if (body?.accion === "push_clave" || body?.accion === "probar_push") {
+      const { data: cfg } = await supabase.from("config_privada").select("valor").eq("clave", "alertas_token").maybeSingle();
+      const r = await fetch(supabaseUrl + "/functions/v1/alertas-boda", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-alertas-token": cfg?.valor ?? "" },
+        body: JSON.stringify(body.accion === "push_clave" ? { modo: "clave" } : { modo: "push", prueba: true }),
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok) return json({ error: res.error || "no se pudo completar" }, 502);
+      return json(res);
+    }
+    if (body?.accion === "push_suscribir") {
+      const s = body.suscripcion ?? {};
+      const endpoint = typeof s.endpoint === "string" ? s.endpoint : "";
+      const p256dh = typeof s.p256dh === "string" ? s.p256dh : "";
+      const auth = typeof s.auth === "string" ? s.auth : "";
+      if (!/^https:\/\//.test(endpoint) || endpoint.length > 1000 || !p256dh || p256dh.length > 200 || !auth || auth.length > 100)
+        return json({ error: "suscripción inválida" }, 400);
+      const { error } = await supabase.from("suscripciones_push").upsert(
+        { endpoint, p256dh, auth, quien: quien.slice(0, 80), dispositivo: typeof body.dispositivo === "string" ? body.dispositivo.slice(0, 120) : null },
+        { onConflict: "endpoint" },
+      );
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+    if (body?.accion === "push_quitar") {
+      const endpoint = typeof body.endpoint === "string" ? body.endpoint : "";
+      const { error } = await supabase.from("suscripciones_push").delete().eq("endpoint", endpoint);
+      if (error) return json({ error: error.message }, 500);
+      return json({ ok: true });
+    }
+
     // Gestión: proveedores y su plan de pagos
     const texto = (v: unknown, max: number) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "") || null;
     // Para notas: conserva los saltos de línea

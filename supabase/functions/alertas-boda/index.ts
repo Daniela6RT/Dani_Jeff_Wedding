@@ -1,11 +1,14 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
-import { createClient } from "jsr:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "jsr:@supabase/supabase-js@2";
+import webpush from "npm:web-push@3.6.7";
 
 // Alertas por correo: resumen (lunes 7 a. m. y viernes 7 p. m. por cron) con lo urgente
 // (pagos que vencen, tareas vencidas) y lo que se viene. También lo llama el panel
 // ("Enviar resumen de prueba"). El modo "urgentes" queda disponible si se quiere un aviso diario.
 // La clave de Resend vive en el secreto RESEND_API_KEY; los destinatarios en
 // ALERTAS_PARA (o, si no existe, en ADMIN_EMAILS).
+// Avisos push (modo "push", cron diario 7 a. m.): lo urgente a todos los teléfonos con los avisos
+// activos. El modo "clave" le da al panel la clave pública VAPID para suscribir un teléfono.
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const PARA = (Deno.env.get("ALERTAS_PARA") || Deno.env.get("ADMIN_EMAILS") || "")
   .split(",").map((e) => e.trim()).filter(Boolean);
@@ -22,6 +25,49 @@ const pesos = (n: number) => "$" + Math.round(n).toLocaleString("es-CO");
 const fecha = (f: string) =>
   new Date(f + "T12:00:00").toLocaleDateString("es-CO", { weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "");
 
+function b64url(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function desdeB64url(s: string) {
+  const b = atob(s.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - (s.length % 4)) % 4));
+  return Uint8Array.from(b, (c) => c.charCodeAt(0));
+}
+
+// Claves VAPID: se crean una sola vez aquí y quedan en config_privada; la privada nunca sale del servidor
+async function clavesVapid(supabase: SupabaseClient) {
+  const { data: guardada } = await supabase.from("config_privada").select("valor").eq("clave", "vapid").maybeSingle();
+  if (guardada?.valor) return JSON.parse(guardada.valor) as { publica: string; privada: string };
+  const par = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const jwk = await crypto.subtle.exportKey("jwk", par.privateKey);
+  const claves = { publica: b64url(new Uint8Array([4, ...desdeB64url(jwk.x!), ...desdeB64url(jwk.y!)])), privada: jwk.d! };
+  // Si otra llamada las creó al mismo tiempo, se usan las que quedaron guardadas
+  await supabase.from("config_privada").upsert({ clave: "vapid", valor: JSON.stringify(claves) }, { onConflict: "clave", ignoreDuplicates: true });
+  const { data } = await supabase.from("config_privada").select("valor").eq("clave", "vapid").single();
+  return JSON.parse(data!.valor) as { publica: string; privada: string };
+}
+
+// Envía el aviso a todos los teléfonos suscritos (a los dos les llega lo mismo)
+async function enviarPush(supabase: SupabaseClient, aviso: { title: string; body: string; url: string; tag: string }) {
+  const { publica, privada } = await clavesVapid(supabase);
+  // Contacto que exige el estándar VAPID: sale de los secretos, nunca escrito en el código (repo público)
+  const contacto = Deno.env.get("VAPID_SUBJECT") || (PARA[0] ? "mailto:" + PARA[0] : PANEL);
+  webpush.setVapidDetails(contacto, publica, privada);
+  const { data: subs } = await supabase.from("suscripciones_push").select("id, endpoint, p256dh, auth");
+  let enviados = 0;
+  for (const s of subs ?? []) {
+    try {
+      await webpush.sendNotification({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, JSON.stringify(aviso), { TTL: 60 * 60 * 12 });
+      enviados++;
+    } catch (e) {
+      // 404/410: el teléfono ya no acepta esa suscripción
+      const codigo = (e as { statusCode?: number }).statusCode;
+      if (codigo === 404 || codigo === 410) await supabase.from("suscripciones_push").delete().eq("id", s.id);
+      else console.error("push falló", codigo, (e as Error).message);
+    }
+  }
+  return { enviados, telefonos: (subs ?? []).length };
+}
+
 Deno.serve(async (req: Request) => {
   try {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -32,9 +78,10 @@ Deno.serve(async (req: Request) => {
 
     const body = await req.json().catch(() => ({}));
     const prueba = body?.prueba === true;
+    if (body?.modo === "clave") return json({ publica: (await clavesVapid(supabase)).publica });
     const hoy = new Date().toLocaleDateString("en-CA", { timeZone: "America/Bogota" });
     const esLunes = new Date(hoy + "T12:00:00").getDay() === 1;
-    const modo = body?.modo === "semanal" || body?.modo === "urgentes" ? body.modo : (esLunes ? "semanal" : "urgentes");
+    const modo = ["semanal", "urgentes", "push"].includes(body?.modo) ? body.modo : (esLunes ? "semanal" : "urgentes");
     const dias = (f: string) => Math.round((Date.parse(f) - Date.parse(hoy)) / 864e5);
 
     const [planRes, pagRes, provRes, tarRes, invRes, rsvRes, envRes] = await Promise.all([
@@ -59,7 +106,7 @@ Deno.serve(async (req: Request) => {
     const nombreResp: Record<string, string> = { daniela: "Daniela", jeferson: "Jeferson", ambos: "Ambos", familia: "Familia" };
 
     // Urgente: pagos que vencen en 3 días o menos (o ya vencidos) y tareas vencidas o que vencen hoy/mañana
-    type Aviso = { clave: string; html: string };
+    type Aviso = { clave: string; html: string; texto: string };
     const urgentes: Aviso[] = [];
     for (const c of cuotas) {
       if (!c.fecha_limite) continue;
@@ -69,6 +116,8 @@ Deno.serve(async (req: Request) => {
         clave: "pago:" + c.id + ":" + (d < 0 ? "vencido" : c.fecha_limite),
         html: "💸 <b>" + esc(c.proveedor) + "</b> · " + esc(c.concepto) + " · <b>" + pesos(c.saldo) + "</b> — " +
           (d < 0 ? "<span style='color:#8E2F1A'>venció el " + fecha(c.fecha_limite) + "</span>" : d === 0 ? "vence <b>hoy</b>" : "vence en " + d + (d === 1 ? " día" : " días") + " (" + fecha(c.fecha_limite) + ")"),
+        // En el teléfono sin montos: se ve en la pantalla bloqueada
+        texto: "💸 Pago a " + c.proveedor + ": " + (d < 0 ? "venció el " + fecha(c.fecha_limite) : d === 0 ? "vence hoy" : d === 1 ? "vence mañana" : "vence en " + d + " días"),
       });
     }
     for (const t of tareas) {
@@ -79,10 +128,25 @@ Deno.serve(async (req: Request) => {
         clave: "tarea:" + t.id + ":" + (d < 0 ? "vencida" : "pronto") + ":" + t.fecha_limite,
         html: "⏰ <b>" + esc(t.titulo) + "</b> (" + esc(nombreResp[t.responsable] ?? t.responsable) + ") — " +
           (d < 0 ? "<span style='color:#8E2F1A'>venció el " + fecha(t.fecha_limite) + "</span>" : d === 0 ? "vence <b>hoy</b>" : "vence <b>mañana</b>"),
+        texto: "⏰ " + t.titulo + ": " + (d < 0 ? "venció el " + fecha(t.fecha_limite) : d === 0 ? "vence hoy" : "vence mañana"),
       });
     }
     const yaEnviadas = new Set((envRes.data ?? []).map((e) => e.clave));
     const nuevos = urgentes.filter((u) => !yaEnviadas.has(u.clave));
+
+    // Aviso push diario: lo urgente se repite cada día hasta que se resuelva; sin nada urgente no se envía
+    if (modo === "push") {
+      if (!urgentes.length && !prueba) return json({ ok: true, enviado: false, motivo: "nada urgente" });
+      const faltanPush = dias(BODA);
+      const r = await enviarPush(supabase, {
+        title: (prueba ? "🔔 Prueba · " : "💍 ") + (urgentes.length ? (urgentes.length === 1 ? "1 cosa urgente" : urgentes.length + " cosas urgentes") : "Nada urgente hoy") +
+          (faltanPush > 0 ? " · faltan " + faltanPush + " días" : ""),
+        body: urgentes.length ? urgentes.map((u) => u.texto).join("\n") : "Así se verán los avisos de cada mañana. 🎉",
+        url: "/admin.html",
+        tag: "boda-urgentes",
+      });
+      return json({ ok: true, enviado: r.enviados > 0, ...r });
+    }
 
     if (modo === "urgentes" && !nuevos.length && !prueba) return json({ ok: true, enviado: false, motivo: "nada urgente nuevo" });
 
