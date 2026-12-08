@@ -474,6 +474,7 @@ Deno.serve(async (req: Request) => {
     // Tareas (checklist y trámites)
     const RESPONSABLES = ["daniela", "jeferson", "ambos", "familia"];
     const ESTADOS_TAREA = ["sin_empezar", "en_progreso", "listo"];
+    const EJECUCIONES = ["ya", "post_rsvp", "post_proveedores", "fecha_fija", "semana_boda", "por_definir"];
     if (body?.accion === "guardar_tarea") {
       const fase = Number(body.fase);
       const fila: Record<string, unknown> = {
@@ -487,6 +488,8 @@ Deno.serve(async (req: Request) => {
         fecha_limite: esFecha(body.fecha_limite) ? body.fecha_limite : null,
         actualizada_en: new Date().toISOString(),
       };
+      // Solo se toca si el panel lo envía (una versión vieja del panel no la borra)
+      if ("ejecucion" in body) fila.ejecucion = EJECUCIONES.includes(body.ejecucion) ? body.ejecucion : null;
       if (!fila.titulo) return json({ error: "escribe la tarea" }, 400);
       fila.completada_en = fila.estado === "listo" ? new Date().toISOString() : null;
       if (esId(body.id)) {
@@ -676,7 +679,7 @@ Deno.serve(async (req: Request) => {
       supabase.from("pendientes").select("id, nombre, categoria, estimado, notas, no_aplica, orden").order("orden", { ascending: true }),
       supabase
         .from("tareas")
-        .select("id, titulo, notas, tipo, fase, responsable, estado, prioridad, fecha_limite, completada_en")
+        .select("id, titulo, notas, tipo, fase, ejecucion, responsable, estado, prioridad, fecha_limite, completada_en")
         .order("fecha_limite", { ascending: true, nullsFirst: false })
         .order("creada_en", { ascending: true }),
       supabase
@@ -967,6 +970,7 @@ Deno.serve(async (req: Request) => {
         notas: t.notas,
         tipo: t.tipo,
         fase: t.fase,
+        ejecucion: t.ejecucion,
         responsable: t.responsable,
         estado: t.estado,
         prioridad: t.prioridad,

@@ -1232,6 +1232,8 @@
     <label for="ft-prioridad">Prioridad</label>
     <select id="ft-prioridad"><option value="">Sin prioridad</option><option value="alta">↑ Alta</option><option value="media">= Media</option><option value="baja">↓ Baja</option></select>
     <label for="ft-fecha">Fecha límite</label><input id="ft-fecha" type="date">
+    <label for="ft-ejecucion">¿Cuándo se puede hacer?</label>
+    <select id="ft-ejecucion"><option value="">Sin definir</option><option value="ya">🟢 Se puede hacer ya</option><option value="post_rsvp">🟡 Después del RSVP (15 ene)</option><option value="post_proveedores">🔵 Después de cerrar proveedores</option><option value="fecha_fija">🟣 Fecha fija</option><option value="semana_boda">⚪ Semana de la boda</option><option value="por_definir">❔ Por definir</option></select>
     <label for="ft-tipo">Tipo</label>
     <select id="ft-tipo"><option value="general">General</option><option value="finca">Finca (contrato)</option><option value="civil">Trámite civil</option></select>
     <label for="ft-fase">Fase</label>
@@ -1831,7 +1833,7 @@
   });
 
   // Tareas
-  var filtroTareas = { responsable: '', tipo: '', prioridad: '' };
+  var filtroTareas = { responsable: '', tipo: '', prioridad: '', ejecucion: '' };
   var NOMBRE_PRIO = { alta: 'Alta', media: 'Media', baja: 'Baja' };
   var ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
   var chipPrio = function(t){ return t.prioridad ? '<span class="prio ' + t.prioridad + '" title="Prioridad ' + NOMBRE_PRIO[t.prioridad].toLowerCase() + '">' + { alta: '↑ ', media: '= ', baja: '↓ ' }[t.prioridad] + NOMBRE_PRIO[t.prioridad] + '</span> ' : ''; };
@@ -1840,6 +1842,7 @@
   var FECHA_BODA = '2027-03-20';
   var NOMBRE_RESP = { daniela: 'Daniela', jeferson: 'Jeferson', ambos: 'Ambos', familia: 'Familia' };
   var NOMBRE_TIPO = { general: '', finca: '🏡 Finca', civil: '⚖️ Civil' };
+  var NOMBRE_EJEC = { ya: '🟢 Se puede hacer ya', post_rsvp: '🟡 Después del RSVP', post_proveedores: '🔵 Después de cerrar proveedores', fecha_fija: '🟣 Fecha fija', semana_boda: '⚪ Semana de la boda', por_definir: '❔ Por definir' };
   var NOMBRE_FASE = { 1: 'Visión y bases', 2: 'Locación y proveedores', 3: 'Experiencia y detalles', 4: 'Logística de invitados', 5: 'Cierre y últimos detalles' };
   var hoyBogota = function(){ return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Bogota' }); };
   var diasHasta = function(f){ return Math.round((Date.parse(f) - Date.parse(hoyBogota())) / 864e5); };
@@ -1854,7 +1857,8 @@
     nT.textContent = activas.length || ''; nT.title = activas.length + ' por hacer';
     var pasa = function(t){
       return (!filtroTareas.responsable || t.responsable === filtroTareas.responsable) && (!filtroTareas.tipo || t.tipo === filtroTareas.tipo) &&
-        (!filtroTareas.prioridad || (filtroTareas.prioridad === 'ninguna' ? !t.prioridad : t.prioridad === filtroTareas.prioridad));
+        (!filtroTareas.prioridad || (filtroTareas.prioridad === 'ninguna' ? !t.prioridad : t.prioridad === filtroTareas.prioridad)) &&
+        (!filtroTareas.ejecucion || (filtroTareas.ejecucion === 'ninguna' ? !t.ejecucion : t.ejecucion === filtroTareas.ejecucion));
     };
     var metaDe = function(t){
       var meta = [];
@@ -1868,6 +1872,7 @@
       }
       meta.push('<span>👤 ' + NOMBRE_RESP[t.responsable] + '</span>');
       if(NOMBRE_TIPO[t.tipo]) meta.push('<span>' + NOMBRE_TIPO[t.tipo] + '</span>');
+      if(t.estado !== 'listo' && NOMBRE_EJEC[t.ejecucion]) meta.push('<span>' + NOMBRE_EJEC[t.ejecucion] + '</span>');
       return meta.join(' · ');
     };
     var fila = function(t){
@@ -1906,7 +1911,8 @@
       '<div class="tareas-filtros">' +
       opciones('ft-f-resp', filtroTareas.responsable, [['', 'Todos los responsables'], ['daniela', 'Daniela'], ['jeferson', 'Jeferson'], ['ambos', 'Ambos'], ['familia', 'Familia']]) +
       opciones('ft-f-tipo', filtroTareas.tipo, [['', 'Todos los tipos'], ['general', 'General'], ['finca', '🏡 Finca (contrato)'], ['civil', '⚖️ Trámites civiles']]) +
-      opciones('ft-f-prio', filtroTareas.prioridad, [['', 'Todas las prioridades'], ['alta', '↑ Alta'], ['media', '= Media'], ['baja', '↓ Baja'], ['ninguna', 'Sin prioridad']]) + '</div>';
+      opciones('ft-f-prio', filtroTareas.prioridad, [['', 'Todas las prioridades'], ['alta', '↑ Alta'], ['media', '= Media'], ['baja', '↓ Baja'], ['ninguna', 'Sin prioridad']]) +
+      opciones('ft-f-ejec', filtroTareas.ejecucion, [['', 'Cualquier momento'], ['ya', '🟢 Se puede hacer ya'], ['post_rsvp', '🟡 Después del RSVP'], ['post_proveedores', '🔵 Después de proveedores'], ['fecha_fija', '🟣 Fecha fija'], ['semana_boda', '⚪ Semana de la boda'], ['por_definir', '❔ Por definir'], ['ninguna', 'Sin definir']]) + '</div>';
     if(vistaTareas === 'tablero'){
       var porPrioridad = function(a, b){
         return (a.prioridad ? ORDEN_PRIO[a.prioridad] : 3) - (b.prioridad ? ORDEN_PRIO[b.prioridad] : 3) ||
@@ -2024,6 +2030,7 @@
     document.getElementById('ft-prioridad').value = t ? (t.prioridad || '') : (filtroTareas.prioridad && filtroTareas.prioridad !== 'ninguna' ? filtroTareas.prioridad : '');
     document.getElementById('ft-tipo').value = t ? t.tipo : (filtroTareas.tipo || 'general');
     document.getElementById('ft-fase').value = t && t.fase ? String(t.fase) : '';
+    document.getElementById('ft-ejecucion').value = t ? (t.ejecucion || '') : (filtroTareas.ejecucion && filtroTareas.ejecucion !== 'ninguna' ? filtroTareas.ejecucion : '');
     document.getElementById('ft-notas').value = t ? (t.notas || '') : '';
     document.getElementById('ft-borrar').hidden = !t;
     document.getElementById('ft-error').textContent = '';
@@ -2037,7 +2044,7 @@
       responsable: document.getElementById('ft-responsable').value, estado: document.getElementById('ft-estado').value,
       fecha_limite: document.getElementById('ft-fecha').value || null, tipo: document.getElementById('ft-tipo').value,
       prioridad: document.getElementById('ft-prioridad').value || null,
-      fase: document.getElementById('ft-fase').value || null, notas: document.getElementById('ft-notas').value });
+      fase: document.getElementById('ft-fase').value || null, ejecucion: document.getElementById('ft-ejecucion').value || null, notas: document.getElementById('ft-notas').value });
   });
   document.getElementById('ft-borrar').addEventListener('click', async function(){
     var t = buscarTarea(formTarea.dataset.id), b = this;
@@ -2052,6 +2059,7 @@
     if(e.target.id === 'ft-f-resp') filtroTareas.responsable = e.target.value;
     else if(e.target.id === 'ft-f-tipo') filtroTareas.tipo = e.target.value;
     else if(e.target.id === 'ft-f-prio') filtroTareas.prioridad = e.target.value;
+    else if(e.target.id === 'ft-f-ejec') filtroTareas.ejecucion = e.target.value;
     else return;
     renderTareasAdmin(ultimoData.tareas);
   });
