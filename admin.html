@@ -3284,7 +3284,7 @@
       { id: 'espumoso', nombre: 'Espumoso', grupo: 'Licores', med: 'copa', tam: 8, pres: 'botella', precio: 31000, modo: 'receta', fijo: 7.5, aum: true },
       { id: 'soda', nombre: 'Soda', grupo: 'Mezcladores', med: 'ml', tam: 1500, pres: 'botella', precio: 5000, modo: 'receta', fijo: 20, aum: false },
       { id: 'coca', nombre: 'Coca-Cola', grupo: 'Mezcladores', med: 'ml', tam: 1500, pres: 'botella', precio: 6990, modo: 'receta', fijo: 13.33, aum: false },
-      { id: 'tonica', nombre: 'Tónica', grupo: 'Mezcladores', med: 'ml', tam: 400, pres: 'unidad', precio: 3400, modo: 'receta', fijo: 60, aum: false },
+      { id: 'tonica', nombre: 'Tónica', grupo: 'Mezcladores', med: 'ml', tam: 400, pres: 'unidad', precio: 3400, modo: 'fijo', fijo: 60, aum: false },
       { id: 'agua', nombre: 'Agua', grupo: 'Mezcladores', med: '', tam: 1, pres: 'unidad', precio: 7000 / 3, modo: 'fijo', fijo: 15, aum: false },
       { id: 'gaseosa', nombre: 'Gaseosa', grupo: 'Mezcladores', med: '', tam: 1, pres: 'unidad', precio: 8500, modo: 'fijo', fijo: 8, aum: false },
       { id: 'granizado', nombre: 'Granizado', grupo: 'Mezcladores', med: '', tam: 1, pres: 'unidad', precio: 45000, modo: 'fijo', fijo: 2, aum: false },
@@ -3294,14 +3294,14 @@
       { id: 'pepino', nombre: 'Pepino', grupo: 'Frutas e insumos', med: 'g', tam: 1000, pres: 'kg', precio: 10000, modo: 'fijo', fijo: 2, aum: false },
       { id: 'bolis', nombre: 'Bolis', grupo: 'Otros', med: '', tam: 1, pres: 'unidad', precio: 2000, modo: 'fijo', fijo: 70, aum: false }
     ],
-    // frac: parte de los invitados que toma ese trago (la hoja usa 50 de 60 para mojito, cuba libre y cerveza)
+    // frac: parte de los invitados que toma ese trago (la hoja usa 50 de 60 para todo menos el shot de ron)
     tragos: [
       { id: 'mojito', nombre: 'Mojito', porPersona: 3, frac: 50 / 60, ing: [['ron', 45], ['limon', 30], ['hierbabuena', 10], ['azucar', 30], ['soda', 200]] },
       { id: 'cuba', nombre: 'Cuba libre', porPersona: 2, frac: 50 / 60, ing: [['ron', 45], ['limon', 30], ['coca', 200]] },
-      { id: 'gintonic', nombre: 'Gin tonic', porPersona: 2, frac: 1, ing: [['gin', 45], ['pepino', 10], ['tonica', 200]] },
+      { id: 'gintonic', nombre: 'Gin tonic', porPersona: 2, frac: 50 / 60, ing: [['gin', 45], ['pepino', 10], ['tonica', 200]] },
       { id: 'shot', nombre: 'Shot de ron (brindis)', porPersona: 1, frac: 1, ing: [['ron', 50]] },
       { id: 'cerveza', nombre: 'Cerveza', porPersona: 6, frac: 50 / 60, ing: [['cerveza', 1]] },
-      { id: 'espumoso', nombre: 'Espumoso (brindis)', porPersona: 1, frac: 1, ing: [['espumoso', 1]] }
+      { id: 'espumoso', nombre: 'Espumoso (brindis)', porPersona: 1, frac: 50 / 60, ing: [['espumoso', 1]] }
     ]
   };
   var LICOR_PLURAL = { botella: 'botellas', unidad: 'unidades', kg: 'kg' };
@@ -3310,7 +3310,7 @@
   var licor = (function(){
     var base = JSON.parse(JSON.stringify(LICOR_BASE));
     try{
-      var g = JSON.parse(localStorage.getItem('admin-licor') || 'null');
+      var g = JSON.parse(localStorage.getItem('admin-licor-v2') || 'null');
       if(g && g.items && g.tragos){
         ['invitados', 'aumento', 'redondear'].forEach(function(k){ if(k in g) base[k] = g[k]; });
         base.items.forEach(function(it){ var x = g.items.filter(function(y){ return y.id === it.id; })[0]; if(x) ['tam', 'precio', 'modo', 'fijo', 'aum'].forEach(function(k){ if(k in x) it[k] = x[k]; }); });
@@ -3319,7 +3319,7 @@
     } catch(e){}
     return base;
   })();
-  function licorGuardar(){ try{ localStorage.setItem('admin-licor', JSON.stringify(licor)); } catch(e){} }
+  function licorGuardar(){ try{ localStorage.setItem('admin-licor-v2', JSON.stringify(licor)); } catch(e){} }
   function licorItem(id){ return licor.items.filter(function(i){ return i.id === id; })[0]; }
   function licorPersonas(t){ return Math.round(licor.invitados * t.frac); }
   function licorNum(n){ return (Math.round(n * 100) / 100).toLocaleString('es-CO'); }
@@ -3399,14 +3399,13 @@
     h += '<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="num"><b data-lic-out="hoy2"></b></td><td class="num"><b data-lic-out="a20272"></b></td></tr></tbody></table></div>';
 
     h += '<h4>En qué se va la plata</h4><div class="lic-barras" data-lic-out="barras"></div>';
-    h += '<details class="lic-notas"><summary>Cómo se armó con la hoja (diferencias que encontré)</summary><ul>' +
-      '<li>La hoja calcula mojito, cuba libre y cerveza para 50 personas, y gin tonic, shot y espumoso para 60. Por eso aquí cada trago tiene su número de personas; si cambias los invitados, todos se ajustan en la misma proporción.</li>' +
-      '<li>En la tabla de cantidad por invitado dice 1 cuba libre y 5 cervezas, pero la receta y el consolidado usan 2 cubas y 6 cervezas. Aquí quedaron 2 y 6, como en el consolidado.</li>' +
-      '<li>El shot de ron dice 30 ml en la receta, pero el total usa 50 ml por persona (4 botellas). Aquí quedó en 50 ml.</li>' +
-      '<li>El azúcar (4,5 kg para los mojitos) está en la receta pero no tiene precio en el consolidado.</li>' +
-      '<li>Por receta salen 1,2 kg de pepino; el consolidado dice 2 kg, así que quedó “a mano” en 2.</li>' +
-      '<li>Aguardiente, agua, gaseosa, granizado y bolis son cantidades fijas en la hoja: no dependen de los invitados.</li>' +
-      '<li>En la hoja el aumento de 2027 (8%) solo se aplica a los licores. Puedes activarlo por ítem.</li>' +
+    h += '<details class="lic-notas"><summary>Cómo se armó con la hoja</summary><ul>' +
+      '<li>Como en la hoja, los cocteles, la cerveza y el espumoso se calculan para 50 personas y el shot de ron para 60. Si cambias los invitados, todos se ajustan en la misma proporción.</li>' +
+      '<li>El pepino (2 kg) y la tónica (60) quedaron fijos, como en el consolidado. Por receta saldrían 1 kg y 50 tónicas.</li>' +
+      '<li>En la hoja el total del gin está escrito a mano en $641.000, que es el valor de 7,7 botellas. Aquí sale de 6,43 botellas por $83.000.</li>' +
+      '<li>El azúcar no tiene precio en la hoja.</li>' +
+      '<li>Aguardiente, agua, gaseosa, granizado y bolis son cantidades fijas: no dependen de los invitados.</li>' +
+      '<li>El aumento de 2027 (8%) solo se aplica a los licores, como en la hoja. Puedes activarlo por ítem.</li>' +
       '</ul></details>';
     caja.innerHTML = h;
     licorPintarRefs();
@@ -3506,7 +3505,7 @@
       if(!b) return;
       if(b.dataset.lic === 'hoja'){
         licor = JSON.parse(JSON.stringify(LICOR_BASE));
-        try{ localStorage.removeItem('admin-licor'); } catch(err){}
+        try{ localStorage.removeItem('admin-licor-v2'); } catch(err){}
         licorRender(); return;
       }
       if(b.dataset.lic === 'copiar'){
