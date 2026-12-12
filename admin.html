@@ -1080,6 +1080,38 @@
   .editar-form button { min-height: 36px; padding: 0 10px; border: 1px solid var(--linea); border-radius: 8px; background: #fff; font: 600 12px var(--sans); cursor: pointer; }
   .editar-form button[type="submit"] { background: var(--verde-profundo); border-color: var(--verde-profundo); color: #fff; }
   .editar-form .editar-msg { width: 100%; font-size: 11px; color: #a13a3a; }
+  /* Calculadora de licor (pestaña Bebidas) */
+  .lic h4 { margin: 20px 0 4px; font-family: var(--serif); font-weight: 400; font-size: 18px; color: var(--verde-profundo); }
+  .lic input[type="number"] { width: 92px; min-height: 38px; margin: 0; padding: 0 8px; border: 1px solid var(--linea); border-radius: 8px; background: #fff; font: 16px var(--sans); color: var(--madera); text-align: right; }
+  .lic input[type="number"]:focus-visible, .lic select:focus-visible { outline: 2px solid var(--verde-olivo); outline-offset: 1px; }
+  .lic select { min-height: 34px; margin: 4px 0 0; padding: 0 6px; border: 1px solid var(--linea); border-radius: 8px; background: #fff; font: 12px var(--sans); color: var(--madera); }
+  .lic-sup { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; }
+  .lic-sup label { display: block; font-size: 11px; font-weight: 600; color: var(--texto-suave); margin-bottom: 4px; }
+  .lic-refs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .lic-chip[aria-pressed="true"] { background: var(--terracotta-deep); border-color: var(--terracotta-deep); color: #fff; }
+  .lic-check { display: flex; align-items: center; gap: 8px; min-height: 38px; font-size: 13px; color: var(--madera); cursor: pointer; }
+  .lic-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--verde-profundo); }
+  .lic-tragos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+  .lic-trago { background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; }
+  .lic-trago h5 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 6px; font-family: var(--serif); font-weight: 400; font-size: 17px; color: var(--verde-profundo); }
+  .lic-trago h5 span { font: 600 12px var(--sans); color: var(--terracotta-deep); white-space: nowrap; }
+  .lic-fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; color: var(--madera); }
+  .lic-fila input[type="number"] { width: 80px; min-height: 34px; }
+  .lic-ing { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--linea); }
+  .lic-tabla { width: 100%; border-collapse: collapse; font-size: 12px; background: #fff; }
+  .lic-tabla th { border: 1px solid var(--linea); padding: 6px; background: var(--marfil-warm); text-align: left; }
+  .lic-tabla td { border: 1px solid var(--linea); padding: 6px; vertical-align: top; color: var(--madera); }
+  .lic-tabla td b { font-size: 13px; }
+  .lic-pista { display: block; margin-top: 2px; font-size: 11px; color: var(--texto-suave); }
+  .lic-pista.ojo { color: var(--terracotta-deep); font-weight: 600; }
+  .lic-barras { display: grid; gap: 6px; background: #fff; border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; }
+  .lic-barra { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 8px; font-size: 12px; color: var(--madera); }
+  .lic-barra .fin-barra { margin: 0; height: 10px; }
+  .lic-barra .fin-barra i { background: var(--terracotta); }
+  .lic-barra .num { font-weight: 600; }
+  .lic-notas { margin-top: 16px; font-size: 12px; color: var(--texto-suave); }
+  .lic-notas summary { cursor: pointer; font-weight: 600; color: var(--madera); min-height: 32px; }
+  .lic-notas li { margin: 4px 0; }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.2/Sortable.min.js"></script>
@@ -1163,9 +1195,11 @@
           <button type="button" class="vista-btn" role="tab" data-gvista="tareas" aria-selected="false">📋 Tareas <small id="n-tareas"></small></button>
           <button type="button" class="vista-btn" role="tab" data-gvista="cotizaciones" aria-selected="false">📄 Cotizaciones <small id="n-cotizaciones"></small></button>
           <button type="button" class="vista-btn" role="tab" data-gvista="proveedores" aria-selected="false">🤝 Proveedores <small id="n-proveedores"></small></button>
+          <button type="button" class="vista-btn" role="tab" data-gvista="bebidas" aria-selected="false">🍹 Bebidas</button>
         </div>
       </div>
       <div class="vista" id="detail-pagos" style="margin-top:12px; text-align:left;"></div>
+      <div class="vista lic" id="detail-bebidas" style="margin-top:12px; text-align:left;" hidden></div>
       <div class="vista" id="detail-tareas" style="margin-top:12px; text-align:left;" hidden></div>
       <div class="vista" id="detail-cotizaciones" style="margin-top:12px; text-align:left;" hidden></div>
       <div class="vista" id="detail-proveedores" style="margin-top:12px; text-align:left;" hidden></div>
@@ -1456,6 +1490,7 @@
     renderTareasAdmin(data.tareas);
     renderInicio(data);
     renderDia(data);
+    licorReferencias(data.resumen);
     etiquetarTablas();
   }
   function renderPendientes(fin){
@@ -3043,6 +3078,7 @@
     document.getElementById('detail-proveedores').hidden = gVista !== 'proveedores';
     document.getElementById('detail-cotizaciones').hidden = gVista !== 'cotizaciones';
     document.getElementById('detail-tareas').hidden = gVista !== 'tareas';
+    document.getElementById('detail-bebidas').hidden = gVista !== 'bebidas';
     document.querySelectorAll('[data-vista]').forEach(function(b){ b.setAttribute('aria-selected', b.dataset.vista === vistaActual ? 'true' : 'false'); });
     document.getElementById('vista-invitaciones').hidden = vistaActual !== 'invitaciones';
     document.getElementById('detail-personas').hidden = vistaActual !== 'personas';
@@ -3232,6 +3268,262 @@
   }
   refreshBtns.forEach(function(btn){ btn.addEventListener('click', refrescar); });
   refrescoMini.addEventListener('click', refrescar);
+
+  // ---------- Calculadora de licor (pestaña Bebidas) ----------
+  // Valores iniciales tomados de la hoja BEBIDAS del Sheets "[oficial] BODA JEFER Y DANI" (12 dic 2026).
+  // Lo que se cambie aquí se guarda solo en este navegador (localStorage), como la simulación de cotizaciones.
+  // med: unidad de la receta (ml, g, copa, unidad); tam: cuánto de esa unidad trae una presentación.
+  // modo 'receta': la cantidad sale de los tragos; 'fijo': la cantidad se escribe a mano.
+  var LICOR_BASE = {
+    invitados: 60, aumento: 8, redondear: false,
+    items: [
+      { id: 'ron', nombre: 'Ron', grupo: 'Licores', med: 'ml', tam: 750, pres: 'botella', precio: 65000, modo: 'receta', fijo: 19, aum: true },
+      { id: 'gin', nombre: 'Gin', grupo: 'Licores', med: 'ml', tam: 700, pres: 'botella', precio: 83000, modo: 'receta', fijo: 8, aum: true },
+      { id: 'aguardiente', nombre: 'Aguardiente', grupo: 'Licores', med: '', tam: 1, pres: 'botella', precio: 59415, modo: 'fijo', fijo: 12, aum: true },
+      { id: 'cerveza', nombre: 'Cerveza', grupo: 'Licores', med: 'unidad', tam: 1, pres: 'unidad', precio: 2500, modo: 'receta', fijo: 300, aum: true },
+      { id: 'espumoso', nombre: 'Espumoso', grupo: 'Licores', med: 'copa', tam: 8, pres: 'botella', precio: 31000, modo: 'receta', fijo: 7.5, aum: true },
+      { id: 'soda', nombre: 'Soda', grupo: 'Mezcladores', med: 'ml', tam: 1500, pres: 'botella', precio: 5000, modo: 'receta', fijo: 20, aum: false },
+      { id: 'coca', nombre: 'Coca-Cola', grupo: 'Mezcladores', med: 'ml', tam: 1500, pres: 'botella', precio: 6990, modo: 'receta', fijo: 13.33, aum: false },
+      { id: 'tonica', nombre: 'Tónica', grupo: 'Mezcladores', med: 'ml', tam: 400, pres: 'unidad', precio: 3400, modo: 'receta', fijo: 60, aum: false },
+      { id: 'agua', nombre: 'Agua', grupo: 'Mezcladores', med: '', tam: 1, pres: 'unidad', precio: 7000 / 3, modo: 'fijo', fijo: 15, aum: false },
+      { id: 'gaseosa', nombre: 'Gaseosa', grupo: 'Mezcladores', med: '', tam: 1, pres: 'unidad', precio: 8500, modo: 'fijo', fijo: 8, aum: false },
+      { id: 'granizado', nombre: 'Granizado', grupo: 'Mezcladores', med: '', tam: 1, pres: 'unidad', precio: 45000, modo: 'fijo', fijo: 2, aum: false },
+      { id: 'limon', nombre: 'Limón', grupo: 'Frutas e insumos', med: 'g', tam: 1000, pres: 'kg', precio: 8000, modo: 'receta', fijo: 7.5, aum: false },
+      { id: 'hierbabuena', nombre: 'Hierbabuena', grupo: 'Frutas e insumos', med: 'g', tam: 1000, pres: 'kg', precio: 18000, modo: 'receta', fijo: 1.5, aum: false },
+      { id: 'azucar', nombre: 'Azúcar', grupo: 'Frutas e insumos', med: 'g', tam: 1000, pres: 'kg', precio: 0, modo: 'receta', fijo: 4.5, aum: false },
+      { id: 'pepino', nombre: 'Pepino', grupo: 'Frutas e insumos', med: 'g', tam: 1000, pres: 'kg', precio: 10000, modo: 'fijo', fijo: 2, aum: false },
+      { id: 'bolis', nombre: 'Bolis', grupo: 'Otros', med: '', tam: 1, pres: 'unidad', precio: 2000, modo: 'fijo', fijo: 70, aum: false }
+    ],
+    // frac: parte de los invitados que toma ese trago (la hoja usa 50 de 60 para mojito, cuba libre y cerveza)
+    tragos: [
+      { id: 'mojito', nombre: 'Mojito', porPersona: 3, frac: 50 / 60, ing: [['ron', 45], ['limon', 30], ['hierbabuena', 10], ['azucar', 30], ['soda', 200]] },
+      { id: 'cuba', nombre: 'Cuba libre', porPersona: 2, frac: 50 / 60, ing: [['ron', 45], ['limon', 30], ['coca', 200]] },
+      { id: 'gintonic', nombre: 'Gin tonic', porPersona: 2, frac: 1, ing: [['gin', 45], ['pepino', 10], ['tonica', 200]] },
+      { id: 'shot', nombre: 'Shot de ron (brindis)', porPersona: 1, frac: 1, ing: [['ron', 50]] },
+      { id: 'cerveza', nombre: 'Cerveza', porPersona: 6, frac: 50 / 60, ing: [['cerveza', 1]] },
+      { id: 'espumoso', nombre: 'Espumoso (brindis)', porPersona: 1, frac: 1, ing: [['espumoso', 1]] }
+    ]
+  };
+  var LICOR_PLURAL = { botella: 'botellas', unidad: 'unidades', kg: 'kg' };
+  var LICOR_TRAGO = { mojito: 'mojitos', cuba: 'cubas', gintonic: 'gin tonics', shot: 'shots', cerveza: 'cervezas', espumoso: 'copas' };
+  var licorRef = null;
+  var licor = (function(){
+    var base = JSON.parse(JSON.stringify(LICOR_BASE));
+    try{
+      var g = JSON.parse(localStorage.getItem('admin-licor') || 'null');
+      if(g && g.items && g.tragos){
+        ['invitados', 'aumento', 'redondear'].forEach(function(k){ if(k in g) base[k] = g[k]; });
+        base.items.forEach(function(it){ var x = g.items.filter(function(y){ return y.id === it.id; })[0]; if(x) ['tam', 'precio', 'modo', 'fijo', 'aum'].forEach(function(k){ if(k in x) it[k] = x[k]; }); });
+        base.tragos.forEach(function(t){ var x = g.tragos.filter(function(y){ return y.id === t.id; })[0]; if(x){ ['porPersona', 'frac'].forEach(function(k){ if(k in x) t[k] = x[k]; }); if(x.ing) t.ing = t.ing.map(function(p, i){ return x.ing[i] && x.ing[i][0] === p[0] ? [p[0], x.ing[i][1]] : p; }); } });
+      }
+    } catch(e){}
+    return base;
+  })();
+  function licorGuardar(){ try{ localStorage.setItem('admin-licor', JSON.stringify(licor)); } catch(e){} }
+  function licorItem(id){ return licor.items.filter(function(i){ return i.id === id; })[0]; }
+  function licorPersonas(t){ return Math.round(licor.invitados * t.frac); }
+  function licorNum(n){ return (Math.round(n * 100) / 100).toLocaleString('es-CO'); }
+  function licorUnid(it, n){ return licorNum(n) + ' ' + (Math.abs(n - 1) < 1e-9 ? it.pres : LICOR_PLURAL[it.pres]); }
+  function licorCalcular(){
+    var pide = {};
+    licor.tragos.forEach(function(t){
+      var p = licorPersonas(t);
+      t.ing.forEach(function(par){ pide[par[0]] = (pide[par[0]] || 0) + par[1] * t.porPersona * p; });
+    });
+    var r = { items: {}, hoy: 0, a2027: 0, licores: 0 };
+    licor.items.forEach(function(it){
+      var receta = it.med && pide[it.id] !== undefined ? pide[it.id] / it.tam : null;
+      var cant = it.modo === 'receta' && receta !== null ? receta : (+it.fijo || 0);
+      var compra = licor.redondear ? Math.ceil(cant - 1e-9) : cant;
+      var hoy = compra * (+it.precio || 0);
+      var a2027 = hoy * (it.aum ? 1 + (+licor.aumento || 0) / 100 : 1);
+      r.items[it.id] = { receta: receta, cant: cant, compra: compra, hoy: hoy, a2027: a2027 };
+      r.hoy += hoy; r.a2027 += a2027;
+      if(it.grupo === 'Licores') r.licores += a2027;
+    });
+    return r;
+  }
+  function licorCampo(attrs, valor, etiqueta){
+    return '<input type="number" inputmode="decimal" min="0" step="any" ' + attrs + ' value="' + (Math.round(valor * 100) / 100) + '" aria-label="' + escapeHtml(etiqueta) + '">';
+  }
+  function licorRender(){
+    var caja = document.getElementById('detail-bebidas');
+    if(!caja) return;
+    var h = '<div class="sim-caja"><div class="pend-head"><b>🍹 Calculadora de licor</b><div class="acciones-mini">' +
+      '<button type="button" class="btn-mini" data-lic="copiar">Copiar lista de compra</button>' +
+      '<button type="button" class="btn-mini" data-lic="hoja">Volver a los valores de la hoja</button></div></div>' +
+      '<div class="pend-sub" style="margin-bottom:0;">Cantidades y precios cargados de la hoja BEBIDAS. Cambia cualquier número para probar; se guarda solo en este navegador. <span data-lic-out="copiado"></span></div>' +
+      '<div class="sim-cifras"><div><small>Total con precios de hoy</small><b data-lic-out="hoy"></b></div>' +
+      '<div><small>Con aumento 2027</small><b data-lic-out="a2027"></b></div>' +
+      '<div class="total"><small>Por invitado (2027)</small><b data-lic-out="porInv"></b></div></div>' +
+      '<div class="pend-sub" style="margin:0;" data-lic-out="licores"></div></div>';
+
+    h += '<div class="lic-sup">' +
+      '<div><label for="lic-invitados">Invitados que toman</label>' + licorCampo('id="lic-invitados" data-lic-g="invitados" step="1"', licor.invitados, 'Invitados que toman') + '</div>' +
+      '<div class="lic-refs" data-lic-refs></div>' +
+      '<div><label for="lic-aumento">Aumento 2027 (%)</label>' + licorCampo('id="lic-aumento" data-lic-g="aumento"', licor.aumento, 'Aumento 2027 en porcentaje') + '</div>' +
+      '<label class="lic-check"><input type="checkbox" data-lic-g="redondear"' + (licor.redondear ? ' checked' : '') + '> Comprar unidades completas (redondear hacia arriba)</label>' +
+      '</div>';
+
+    h += '<h4>Qué se va a servir</h4><div class="pend-sub">Cuántos tragos toma cada persona, cuántas personas lo toman y la receta de un trago.</div><div class="lic-tragos">' +
+      licor.tragos.map(function(t){
+        return '<div class="lic-trago"><h5>' + escapeHtml(t.nombre) + ' <span data-lic-out="tr-' + t.id + '"></span></h5>' +
+          '<div class="lic-fila"><span>Por persona</span>' + licorCampo('data-lic-t="' + t.id + '" data-k="porPersona"', t.porPersona, t.nombre + ': tragos por persona') + '</div>' +
+          '<div class="lic-fila"><span>Personas que lo toman</span>' + licorCampo('data-lic-t="' + t.id + '" data-k="personas" step="1"', licorPersonas(t), t.nombre + ': personas que lo toman') + '</div>' +
+          '<div class="lic-ing">' + t.ing.map(function(par, i){
+            var it = licorItem(par[0]);
+            return '<div class="lic-fila"><span>' + escapeHtml(it.nombre) + ' (' + it.med + ')</span>' + licorCampo('data-lic-t="' + t.id + '" data-k="ing" data-i="' + i + '"', par[1], t.nombre + ': ' + it.nombre + ' por trago en ' + it.med) + '</div>';
+          }).join('') + '</div></div>';
+      }).join('') + '</div>';
+
+    h += '<h4>Lista de compra</h4><div class="pend-sub">“Según recetas” calcula la cantidad con los tragos de arriba; “A mano” usa el número que escribas.</div>' +
+      '<div class="table-scroll"><table class="lic-tabla"><thead><tr><th>Ítem</th><th>Cantidad</th><th>Presentación</th><th>Precio unitario</th><th>Total hoy</th><th>Total 2027</th></tr></thead><tbody>';
+    var grupo = '';
+    licor.items.forEach(function(it){
+      if(it.grupo !== grupo){ grupo = it.grupo; h += '<tr><td colspan="6" style="background:var(--marfil); font-weight:600;">' + escapeHtml(grupo) + '</td></tr>'; }
+      var conReceta = licor.tragos.some(function(t){ return t.ing.some(function(p){ return p[0] === it.id; }); });
+      var cant = '<b data-lic-out="q-' + it.id + '"></b>';
+      if(conReceta){
+        cant += '<br><select data-lic-i="' + it.id + '" data-k="modo" aria-label="' + escapeHtml(it.nombre) + ': cómo se calcula"><option value="receta"' + (it.modo === 'receta' ? ' selected' : '') + '>Según recetas</option><option value="fijo"' + (it.modo === 'fijo' ? ' selected' : '') + '>A mano</option></select>';
+      }
+      if(it.modo === 'fijo' || !conReceta) cant += '<div style="margin-top:4px;">' + licorCampo('data-lic-i="' + it.id + '" data-k="fijo"', it.fijo, it.nombre + ': cantidad a mano') + '</div>';
+      if(conReceta) cant += '<span class="lic-pista" data-lic-out="r-' + it.id + '"></span>';
+      var pres = it.med === 'ml' ? escapeHtml(it.pres) + ' de ' + licorCampo('data-lic-i="' + it.id + '" data-k="tam" step="1"', it.tam, it.nombre + ': ml por ' + it.pres) + ' ml'
+        : it.med === 'copa' ? 'botella de ' + licorCampo('data-lic-i="' + it.id + '" data-k="tam" step="1"', it.tam, it.nombre + ': copas por botella') + ' copas'
+        : it.med === 'g' ? 'kg' : escapeHtml(it.pres);
+      h += '<tr><td><b>' + escapeHtml(it.nombre) + '</b></td><td>' + cant + '</td><td>' + pres + '</td>' +
+        '<td class="num">' + licorCampo('data-lic-i="' + it.id + '" data-k="precio" step="100"', it.precio, it.nombre + ': precio unitario') + (it.precio ? '' : '<span class="lic-pista ojo">Sin precio en la hoja</span>') + '</td>' +
+        '<td class="num" data-lic-out="h-' + it.id + '"></td>' +
+        '<td class="num"><span data-lic-out="a-' + it.id + '"></span><label class="lic-check" style="justify-content:flex-end; min-height:32px; font-size:11px;"><input type="checkbox" data-lic-i="' + it.id + '" data-k="aum"' + (it.aum ? ' checked' : '') + '> aplica aumento</label></td></tr>';
+    });
+    h += '<tr><td><b>Total</b></td><td></td><td></td><td></td><td class="num"><b data-lic-out="hoy2"></b></td><td class="num"><b data-lic-out="a20272"></b></td></tr></tbody></table></div>';
+
+    h += '<h4>En qué se va la plata</h4><div class="lic-barras" data-lic-out="barras"></div>';
+    h += '<details class="lic-notas"><summary>Cómo se armó con la hoja (diferencias que encontré)</summary><ul>' +
+      '<li>La hoja calcula mojito, cuba libre y cerveza para 50 personas, y gin tonic, shot y espumoso para 60. Por eso aquí cada trago tiene su número de personas; si cambias los invitados, todos se ajustan en la misma proporción.</li>' +
+      '<li>En la tabla de cantidad por invitado dice 1 cuba libre y 5 cervezas, pero la receta y el consolidado usan 2 cubas y 6 cervezas. Aquí quedaron 2 y 6, como en el consolidado.</li>' +
+      '<li>El shot de ron dice 30 ml en la receta, pero el total usa 50 ml por persona (4 botellas). Aquí quedó en 50 ml.</li>' +
+      '<li>El azúcar (4,5 kg para los mojitos) está en la receta pero no tiene precio en el consolidado.</li>' +
+      '<li>Por receta salen 1,2 kg de pepino; el consolidado dice 2 kg, así que quedó “a mano” en 2.</li>' +
+      '<li>Aguardiente, agua, gaseosa, granizado y bolis son cantidades fijas en la hoja: no dependen de los invitados.</li>' +
+      '<li>En la hoja el aumento de 2027 (8%) solo se aplica a los licores. Puedes activarlo por ítem.</li>' +
+      '</ul></details>';
+    caja.innerHTML = h;
+    licorPintarRefs();
+    licorActualizar();
+    if(typeof etiquetarTablas === 'function') etiquetarTablas();
+  }
+  function licorActualizar(){
+    var caja = document.getElementById('detail-bebidas');
+    if(!caja) return;
+    var r = licorCalcular();
+    var poner = function(k, txt){ var el = caja.querySelector('[data-lic-out="' + k + '"]'); if(el) el.textContent = txt; };
+    poner('hoy', pesos(r.hoy)); poner('hoy2', pesos(r.hoy));
+    poner('a2027', pesos(r.a2027)); poner('a20272', pesos(r.a2027));
+    poner('porInv', licor.invitados > 0 ? pesos(r.a2027 / licor.invitados) : '—');
+    poner('licores', 'Licores ' + pesos(r.licores) + ' · mezcladores, frutas y otros ' + pesos(r.a2027 - r.licores) + ' (con aumento 2027)');
+    licor.tragos.forEach(function(t){
+      var n = t.porPersona * licorPersonas(t);
+      poner('tr-' + t.id, licorNum(n) + ' ' + (LICOR_TRAGO[t.id] || 'tragos'));
+    });
+    licor.items.forEach(function(it){
+      var x = r.items[it.id];
+      var q = licorUnid(it, x.compra);
+      if(licor.redondear && Math.abs(x.compra - x.cant) > 1e-9) q += ' (salen ' + licorNum(x.cant) + ')';
+      poner('q-' + it.id, q);
+      poner('r-' + it.id, x.receta !== null && it.modo === 'fijo' ? 'Según recetas: ' + licorUnid(it, x.receta) : '');
+      poner('h-' + it.id, pesos(x.hoy));
+      poner('a-' + it.id, pesos(x.a2027));
+    });
+    var orden = licor.items.slice().sort(function(a, b){ return r.items[b.id].a2027 - r.items[a.id].a2027; }).filter(function(it){ return r.items[it.id].a2027 > 0; });
+    var max = orden.length ? r.items[orden[0].id].a2027 : 1;
+    var barras = caja.querySelector('[data-lic-out="barras"]');
+    if(barras) barras.innerHTML = orden.map(function(it){
+      var v = r.items[it.id].a2027;
+      return '<div class="lic-barra"><span>' + escapeHtml(it.nombre) + '</span><div class="fin-barra"><i style="width:' + (v / max * 100).toFixed(1) + '%"></i></div><span class="num">' + pesos(v) + '</span></div>';
+    }).join('') || '<div class="pend-sub">Nada por comprar todavía.</div>';
+  }
+  function licorPintarRefs(){
+    var cont = document.querySelector('[data-lic-refs]');
+    if(!cont) return;
+    var b = function(n, txt){ return '<button type="button" class="btn-mini lic-chip" data-lic-set="' + n + '" aria-pressed="' + (licor.invitados === n ? 'true' : 'false') + '">' + txt + ' (' + n + ')</button>'; };
+    cont.innerHTML = licorRef ? b(licorRef.cupos, 'Toda la lista') + b(licorRef.confirmados, 'Confirmados hoy') : b(60, 'Hoja');
+  }
+  function licorReferencias(r){
+    if(!r || r.cupos === undefined) return;
+    licorRef = { cupos: r.cupos, confirmados: r.personasConfirmadas };
+    licorPintarRefs();
+  }
+  function licorCambiarInvitados(n){
+    licor.invitados = Math.max(0, Math.round(n));
+    licor.tragos.forEach(function(t){
+      var inp = document.querySelector('[data-lic-t="' + t.id + '"][data-k="personas"]');
+      if(inp) inp.value = licorPersonas(t);
+    });
+  }
+  (function(){
+    var caja = document.getElementById('detail-bebidas');
+    if(!caja) return;
+    caja.addEventListener('input', function(e){
+      var el = e.target, v = parseFloat(el.value);
+      if(el.type === 'checkbox' || el.tagName === 'SELECT') return;
+      if(!isFinite(v) || v < 0) return;
+      if(el.dataset.licG === 'invitados'){ licorCambiarInvitados(v); licorPintarRefs(); }
+      else if(el.dataset.licG === 'aumento') licor.aumento = v;
+      else if(el.dataset.licT){
+        var t = licor.tragos.filter(function(x){ return x.id === el.dataset.licT; })[0];
+        if(el.dataset.k === 'porPersona') t.porPersona = v;
+        else if(el.dataset.k === 'personas'){ if(licor.invitados > 0) t.frac = v / licor.invitados; }
+        else if(el.dataset.k === 'ing') t.ing[+el.dataset.i][1] = v;
+      } else if(el.dataset.licI){
+        var it = licorItem(el.dataset.licI);
+        if(el.dataset.k === 'tam'){ if(v > 0) it.tam = v; }
+        else it[el.dataset.k] = v;
+      } else return;
+      licorGuardar(); licorActualizar();
+    });
+    caja.addEventListener('change', function(e){
+      var el = e.target;
+      if(el.dataset.licG === 'redondear'){ licor.redondear = el.checked; licorGuardar(); licorActualizar(); return; }
+      if(el.dataset.licI && el.dataset.k === 'aum'){ licorItem(el.dataset.licI).aum = el.checked; licorGuardar(); licorActualizar(); return; }
+      if(el.dataset.licI && el.dataset.k === 'modo'){
+        var it = licorItem(el.dataset.licI), x = licorCalcular().items[it.id];
+        // Al pasar a mano, arranca desde lo que daba la receta
+        if(el.value === 'fijo' && x.receta !== null) it.fijo = Math.round(x.receta * 100) / 100;
+        it.modo = el.value; licorGuardar(); licorRender(); return;
+      }
+      // Al salir de un campo vacío, vuelve a mostrar el valor guardado
+      if(el.type === 'number' && el.value === '') licorRender();
+    });
+    caja.addEventListener('click', function(e){
+      var s = e.target.closest('[data-lic-set]');
+      if(s){
+        licorCambiarInvitados(+s.dataset.licSet);
+        var inp = document.getElementById('lic-invitados'); if(inp) inp.value = licor.invitados;
+        licorGuardar(); licorPintarRefs(); licorActualizar(); return;
+      }
+      var b = e.target.closest('[data-lic]');
+      if(!b) return;
+      if(b.dataset.lic === 'hoja'){
+        licor = JSON.parse(JSON.stringify(LICOR_BASE));
+        try{ localStorage.removeItem('admin-licor'); } catch(err){}
+        licorRender(); return;
+      }
+      if(b.dataset.lic === 'copiar'){
+        var r = licorCalcular();
+        var txt = 'Lista de compra de bebidas (' + licor.invitados + ' invitados)\n' + licor.items.filter(function(it){ return r.items[it.id].compra > 0; }).map(function(it){
+          var x = r.items[it.id];
+          return '- ' + it.nombre + ': ' + licorUnid(it, x.compra) + ' · ' + pesos(x.a2027);
+        }).join('\n') + '\nTotal hoy: ' + pesos(r.hoy) + '\nTotal 2027: ' + pesos(r.a2027);
+        var aviso = caja.querySelector('[data-lic-out="copiado"]');
+        var listo = function(m){ if(aviso) aviso.textContent = m; };
+        try{
+          navigator.clipboard.writeText(txt).then(function(){ listo('Lista copiada.'); }, function(){ listo('No se pudo copiar.'); });
+        } catch(err){ listo('No se pudo copiar.'); }
+      }
+    });
+    licorRender();
+  })();
 })();
 </script>
 </body>
